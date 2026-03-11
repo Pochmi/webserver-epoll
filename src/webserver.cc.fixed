@@ -1,0 +1,50 @@
+#include "webserver.h"
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <cstring>
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+
+WebServer::WebServer(int port, const std::string& www_root) 
+    : port_(port), www_root_(www_root), events_(128) {
+    
+    listen_fd_ = socket(AF_INET, SOCK_STREAM, 0);
+    
+    sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port_);
+    addr.sin_addr.s_addr = INADDR_ANY;  // 监听所有网络接口
+    
+    int opt = 1;
+    setsockopt(listen_fd_, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    
+    if (bind(listen_fd_, (sockaddr*)&addr, sizeof(addr)) < 0) {
+        std::cerr << "Bind failed" << std::endl;
+        exit(1);
+    }
+    
+    if (listen(listen_fd_, 128) < 0) {
+        std::cerr << "Listen failed" << std::endl;
+        exit(1);
+    }
+    
+    epoll_fd_ = epoll_create1(0);
+    
+    epoll_event ev;
+    ev.events = EPOLLIN;
+    ev.data.fd = listen_fd_;
+    epoll_ctl(epoll_fd_, EPOLL_CTL_ADD, listen_fd_, &ev);
+    
+    std::cout << "WebServer started on port " << port_ << std::endl;
+    std::cout << "Listening on all interfaces (0.0.0.0)" << std::endl;
+    std::cout << "Try accessing: http://127.0.0.1:" << port_ << "/" << std::endl;
+    std::cout << "Or: http://YOUR_IP:" << port_ << "/" << std::endl;
+    std::cout << "Serving files from: " << www_root_ << std::endl;
+}
+
+// 其余函数保持不变...
